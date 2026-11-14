@@ -1,0 +1,53 @@
+{
+ "schema": 2,
+ "version": "2026-11-04.1",
+ "records_through": "2026-11-04",
+ "min_app_build": 1,
+ "files": {
+  "detail-annapolis-central": {
+   "path": "detail-annapolis-central-15e3c1b61286.json",
+   "sha256": "15e3c1b612860fa1c110fb5e3fe420741c99bc6d769f3e3a1c9c1a74f9f63164",
+   "bytes": 332136
+  },
+  "detail-baltimore": {
+   "path": "detail-baltimore-e055747b73e7.json",
+   "sha256": "e055747b73e719d0a0e032817a9149efe58808331700c96aa835767431c4cdda",
+   "bytes": 219131
+  },
+  "detail-capital-region": {
+   "path": "detail-capital-region-0abc3c032c93.json",
+   "sha256": "0abc3c032c934427346b303e0a583a46574210a7074340cf9d716dfae1447931",
+   "bytes": 983966
+  },
+  "detail-eastern-shore": {
+   "path": "detail-eastern-shore-b2301a018382.json",
+   "sha256": "b2301a0183826db2e43c2a2c071281a1831ef14be5c6e53a4e561e69b372ac02",
+   "bytes": 85336
+  },
+  "detail-southern-maryland": {
+   "path": "detail-southern-maryland-568ddb5e0613.json",
+   "sha256": "568ddb5e0613725c7fb7f59641ffdacf2201fb55a3e52be7fda0f90b76fe0893",
+   "bytes": 43430
+  },
+  "detail-western-maryland": {
+   "path": "detail-western-maryland-822dd43e87b6.json",
+   "sha256": "822dd43e87b666a6a2e96900ccdd23af040f170f309f76bd94a2e48e4c56fff2",
+   "bytes": 36935
+  },
+  "places": {
+   "path": "places-c1b1446a6d40.json",
+   "sha256": "c1b1446a6d402791fa7a3ae8cc48043848fbc61169405dc9474ab768fe236d29",
+   "bytes": 2211457
+  },
+  "state": {
+   "path": "state-02d627a13980.json",
+   "sha256": "02d627a13980079e823eb281852fb96e6b0ec6770acac2f1823d9db5a9f0ac77",
+   "bytes": 11169
+  }
+ },
+ "counts": {
+  "places": 12955,
+  "restaurants": 12501,
+  "bytes": 3923560
+ }
+}
