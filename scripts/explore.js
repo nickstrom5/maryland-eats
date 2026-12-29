@@ -295,10 +295,16 @@
   }
 
   // Montgomery County places: the county's own latest result, in its words and dated (never a grade); every place: where to ask
-  const inspectionSection = (d) => section("Health inspections", Array.isArray(d.ins) && d.ins.length >= 2
-    ? kv("Latest inspection", `${d.ins[0]} · ${fmtDate(d.ins[1])}`)
-      + `<p class="ex-fine">Montgomery County's own result for its latest inspection (Pass, Fail, Closed), from the county's open data: the county's word, not a grade, and an older result may not reflect the place today.</p><p><a href="${MONT_URL}" rel="noopener" target="_blank">Montgomery County's inspection data</a></p>`
-    : `<p class="ex-fine">Each of Maryland's 24 local health departments inspects its own restaurants. Montgomery County is the only one that publishes its results as open data, so this site shows results there and nowhere else, and computes no grade.</p><p><a href="${DPH_URL}" rel="noopener" target="_blank">Find this county's health department</a></p>`);
+  const inspectionSection = (d, p) => {
+    const ins = Array.isArray(d.ins) && d.ins.length >= 2 ? d.ins : null, mont = p.county === "Montgomery County";
+    const links = (ins || mont ? `<p><a href="${MONT_URL}" rel="noopener" target="_blank">Montgomery County's inspection data</a></p>` : "")
+      + `<p><a href="${DPH_URL}" rel="noopener" target="_blank">Find this county's health department</a></p>`;
+    if (ins) return section("Health inspections", kv("Latest inspection", `${ins[0]} · ${fmtDate(ins[1])}`) + kv("Also recorded that day", ins[2])
+      + `<p class="ex-fine">Montgomery County's own result (Pass, Fail, Closed) for the latest inspection in our copy of its open data${META.through ? `, which runs through ${esc(fmtDate(META.through))}` : ""}: the county's word, not a grade, and an older result may not reflect the place today.${/^Closed/.test(ins[0]) ? " The county notes that a closed place may have reopened before a new result is posted, and its data usually doesn't say why a place was closed." : ""}</p>` + links);
+    return section("Health inspections", `<p class="ex-fine">${mont
+      ? "Montgomery County publishes its inspection results as open data, but this place isn't matched to one, so no result is shown. This site computes no grade."
+      : "Each of Maryland's 24 local health departments inspects its own restaurants. Montgomery County is the only one that publishes its results as open data, so this site shows results there and nowhere else, and computes no grade."}</p>` + links);
+  };
 
   function openPlace(p, push = true) {
     const panel = $("#ex-panel");
@@ -357,7 +363,7 @@
         + kv("Serves alcohol", p.lq ? "Licensed to serve on the premises" : "—")
         + `<p class="ex-fine">Maryland has no statewide list of its restaurants or of its alcohol licenses: each county keeps its own. Montgomery County publishes its inspected food facilities (updated ${esc(fmtDate(META.permits))}) and alcohol licenses, Anne Arundel County its inspected facilities, and Baltimore City its liquor licenses; an on-premises license means the place may serve alcohol. Anywhere else a place with no record matched is unknown here, never "no".</p>`);
     }
-    html += loaded ? inspectionSection(d) : "";
+    html += loaded ? inspectionSection(d, p) : "";
     html += section("How we know it's here", kv("Listed as", TIER[p.t])
       + (p.ch >= 2 ? kv("Locations in Maryland", p.ch.toLocaleString()) : "") + `<p class="ex-fine">${esc(howWeKnow(p))}</p>`);
     // the app is Eats Ranked, which carries this guide; data-applive is set by scripts/make-site.py (APP_LIVE) once it's on the App Store
@@ -578,7 +584,7 @@
     if (PAGE_VER && typeof d.ver !== "string") throw new Error("core.json from before versioning");
     DV = typeof d.ver === "string" ? d.ver : "";
     GENERATED = d.generated; CAL = d.calibration || {}; SOURCES = d.srcs || []; DETAIL_FILES = d.dfiles || [];
-    META = { permits: d.permits_updated };
+    META = { permits: d.permits_updated, through: d.ins_through };
     const n = d.n, towns = new Map(), C = { ...d.cols };
     for (const [k, pairs] of Object.entries(d.sparse || {})) {   // mostly-empty columns arrive as [[index, value], ...]
       const col = new Array(n).fill(null);

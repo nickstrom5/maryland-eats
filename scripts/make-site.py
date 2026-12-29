@@ -47,7 +47,7 @@ BRAND = "Maryland Eats"
 TAGLINE = "Crab cakes, pit beef & oysters"
 EMAIL = "nick@eatsranked.com"   # Nick, 2026-10-12: the site's contact address (Cloudflare Email Routing)
 PUBLISHED = "2026-11-03"        # the site's first publication (Article datePublished)
-SITE_REV = "2026-11-19"         # the last change to this generator's own copy or code: bump it when you change the words
+SITE_REV = "2026-12-29"         # the last change to this generator's own copy or code: bump it when you change the words
 POLICY_UPDATED = "2026-11-19"   # privacy policy and terms: bump only when their text changes
 PRIVACY_UPDATED = "2026-11-19"  # the privacy policy alone (11-19: the app is Eats Ranked, with its own policy on the hub)
 # The app. This site is the Maryland guide on the web. On iPhone and iPad the same guide is inside Eats Ranked, the one app that
@@ -82,7 +82,12 @@ assert DETAIL_SRC, "data/app/detail-*.json are missing"
 def merged(r):
     """One place with its detail fields (county records, Montgomery's inspection history, phone, website) put back."""
     out = dict(r)
-    out.update(DETAIL_SRC.get(r["id"]) or {})
+    d = dict(DETAIL_SRC.get(r["id"]) or {})
+    # the detail file's "in" is the inspection history ({"n", "h"}); the core's "in" is the latest result [jurisdiction, result, date]:
+    # keep both (the history once overwrote the latest result, so no result reached the site)
+    if "in" in d:
+        out["in_hist"] = d.pop("in")
+    out.update(d)
     return out
 
 
@@ -155,6 +160,12 @@ def blocked_site(u):
     return None
 
 
+# Inspection results this website leaves out, by place id: pipeline/results_left_out.json says why. The result goes, the place stays.
+LEFT_OUT = json.load(open(f"{ROOT}/pipeline/results_left_out.json"))
+_changed = LEFT_OUT.get("changed_since") or {"through": {}, "places": []}   # counts only while this is still the same copy of the agency's data
+HELD = set(LEFT_OUT["other_business"]) | {k for k in _changed["places"] if _changed["through"].items() <= (D.get("inspections_through") or {}).items()}
+
+
 class P:
     """One place, with the same meaning the app gives each field (MarylandEats/Models/Place.swift)."""
 
@@ -188,6 +199,11 @@ class P:
         self.beer = r.get("liq") == 1    # a Montgomery County or Baltimore City on-premises alcohol license
         ins = r.get("in") if isinstance(r.get("in"), list) else None   # [jurisdiction, result index, date]: Montgomery only
         self.ins = (RESULTS[ins[1]], ins[2]) if ins and len(ins) >= 3 and 0 <= ins[1] < len(RESULTS) else None
+        self.ins_left_out = bool(self.ins) and r["id"] in HELD
+        if self.ins_left_out:
+            self.ins = None   # the result goes, the place stays
+        # any other result the county recorded that day (a reinspection, say), shown beside the latest one
+        self.ins_also = ", ".join(sorted({RESULTS[i] for day, i, *_ in (r.get("in_hist") or {}).get("h") or [] if day == self.ins[1]} - {self.ins[0]})) if self.ins else ""
 
     def featured_key(self):
         # the app's "Featured first": honored places, then documented founding year, then name
@@ -207,6 +223,11 @@ class P:
 
 PLACES = [P(r) for r in RECS]
 REST = [p for p in PLACES if not p.venue]
+# Stop the build when a result in data/app/places.json wouldn't reach the site: the detail file's history once overwrote every one of
+# them (see merged()), and the pages said "0 restaurants". Only the results left out on purpose may be missing.
+_lost = [p.name for r, p in zip(D["places"], PLACES) if r.get("in") and not p.venue and not p.ins_left_out
+         and (p.ins or ())[:2] != (RESULTS[r["in"][1]], r["in"][2])]
+assert not _lost, f"{len(_lost):,} inspection results in data/app/places.json don't reach the site, see merged(): {', '.join(_lost[:5])}"
 
 GUIDE_TAGS = [("crabs", CRABS), ("pitbeef", PITBEEF), ("oysters", OYSTERS), ("pupusas", PUPUSAS), ("ethiopian", ETHIOPIAN), ("korean", KOREAN), ("sweets", SWEETS)]
 L = {k: sorted([p for p in REST if p.in_guide(t)], key=P.featured_key) for k, t in GUIDE_TAGS}
@@ -576,7 +597,7 @@ def place_item(p, anchors=None, show_fn=False, honors=False):
     if p.season:
         facts.append(f"<b>Season:</b> {e(p.season)}")
     if p.ins:   # Montgomery County's own latest result, in its words and dated: never a grade
-        facts.append(f"<b>Montgomery County inspection:</b> {e(p.ins[0])}, {e(hdate(p.ins[1]))}")
+        facts.append(f"<b>Montgomery County inspection:</b> {e(p.ins[0])}, {e(hdate(p.ins[1]))}{e(f" (also recorded that day: {p.ins_also})") if p.ins_also else ""}")
     kinds = []
     if p.mi:
         kinds.append(('<span class="tag tag-mi">', e(MI[p.mi])))
@@ -912,12 +933,12 @@ body = f"""{nav}
   </section>
   <section id="how">
     <h2>Montgomery County's results</h2>
-    <p class="sub">Montgomery records each inspection with a result in its own words: Pass, Fail, Closed, or Closed With Complaint. {plural(N_INS, 'Montgomery place')} in {BRAND} show the latest result and its date{(", with inspections through " + hdate(INS_THROUGH)) if INS_THROUGH else ""}. That's the county's word, not a grade, and an older result may not reflect the place today. {BRAND} computes no grade of its own.</p>
+    <p class="sub">Montgomery records each inspection with a result in its own words: Pass, Fail, Closed, or Closed With Complaint. {plural(N_INS, 'Montgomery place')} in {BRAND} show the latest result and its date{(", with inspections through " + hdate(INS_THROUGH)) if INS_THROUGH else ""}. That's the county's word, not a grade, and an older result may not reflect the place today; the county notes that a closed place may have reopened before a new result is posted. {BRAND} computes no grade of its own.</p>
     <p>Anne Arundel County publishes its inspections with their dates and critical items but no overall result, so {BRAND} uses that list only to confirm a place is inspected. Prince George's County's open data stopped in January 2024, so none of it is shown. For any other county, ask its health department.</p>
   </section>
   <section id="lookup">
     <h2>What {BRAND} does show</h2>
-    <p>Every place in the <a href="/explore/">web search</a> links to the list of Maryland's health departments, and Montgomery places show their latest result. In Montgomery County and Baltimore City we also show whether a place holds an on-premises alcohol license. The rest is hand-checked research and James Beard honors.</p>
+    <p>Every place in the <a href="/explore/">web search</a> links to the list of Maryland's health departments, and the Montgomery places we could match to the county's data show their latest result. In Montgomery County and Baltimore City we also show whether a place holds an on-premises alcohol license. The rest is hand-checked research and James Beard honors.</p>
     <p class="fine">{other_guides("/" + INS_PATH)}</p>
   </section>
   </main>"""
@@ -1161,7 +1182,7 @@ for i, p in enumerate(WEB):
     if p.site:
         d["w"] = p.site
     if p.ins:   # Montgomery County's latest result and its date, shown on the place only (never in a list or a sort)
-        d["ins"] = list(p.ins)
+        d["ins"] = [*p.ins, p.ins_also] if p.ins_also else list(p.ins)
     if d:
         shards[dk][str(i)] = d
 assert len(set(ids)) == len(ids), "place ids must be unique (saved places and #p= links use them)"
@@ -1170,7 +1191,8 @@ for f in glob.glob(f"{DOCS}/data/detail*.json"):   # files from an older layout 
 # columns that are mostly empty (hand-checked and honored facts) go as [[index, value], ...] instead of 17,000 nulls
 sparse = {k: [[i, v] for i, v in enumerate(cols.pop(k)) if v is not None]
           for k in list(cols) if sum(v is not None for v in cols[k]) < len(WEB) * 0.05}
-core = {"generated": D["generated"], "permits_updated": PERMITS_UPDATED,
+assert sum("ins" in x for s in shards.values() for x in s.values()) == sum(1 for p in REST if p.ins), "a result is missing from the web app's data"
+core = {"generated": D["generated"], "permits_updated": PERMITS_UPDATED, "ins_through": INS_THROUGH,
         "n": len(WEB), "cities": CITIES, "cuisines": CUISINES, "counties": COUNTIES + ["Maryland"],
         "brands": D["brands"], "srcs": D["srcs"], "calibration": CAL, "cols": cols, "sparse": sparse,
         "dfiles": [f if dk in shards else None for dk, f in enumerate(DFILES)]}   # null: that county has no extras, so no file
@@ -1341,7 +1363,7 @@ faq = [
     ("Is Maryland Eats free?", f"Completely: no price, no ads and no account to create. It's a website, so it works in any browser, on any phone or computer. The same guide is in Eats Ranked for iPhone and iPad, {APP_WHEN}."),
     ("Where do the lists come from?", f"Two kinds of source. The crab cake, pit beef, oyster bar, pupusería, Ethiopian, Koreatown, snowball and oldest-places lists are our own research from {CHECKED}, with a 2025 or 2026 source behind each place: a dated magazine or news story or an official tourism listing. The wider directory of {N_REST:,} restaurants starts from Overture Maps' open place data, keeps the kinds of listing that proved reliable against the food facilities Montgomery and Anne Arundel counties inspect, and adds inspected restaurants the map data missed."),
     ("Where can I get a crab cake?", f"Our crab cake list has {len(CRAB_L)} hand-checked places around Baltimore, from Faidley's at Lexington Market, selling them since 1886, to crab houses in Dundalk and Linthicum. In the web search, the list puts the nearest first once you share your location."),
-    ("How do I check a Maryland restaurant's inspection?", "Each of Maryland's 24 local health departments inspects its own restaurants, and none posts a letter grade. Montgomery County publishes every inspection with its result (Pass, Fail, Closed), so the web search shows the latest one for Montgomery places, in the county's words and dated. Elsewhere results aren't published as data, so each place links to the list of health departments, and we compute no grade."),
+    ("How do I check a Maryland restaurant's inspection?", "Each of Maryland's 24 local health departments inspects its own restaurants, and none posts a letter grade. Montgomery County publishes every inspection with its result (Pass, Fail, Closed), so the web search shows the latest one for most Montgomery places, in the county's words and dated. Elsewhere results aren't published as data, so each place links to the list of health departments, and we compute no grade."),
     ("Does it show which places serve alcohol?", "In Montgomery County and Baltimore City, when the county says so: a place holding an on-premises alcohol license there shows it. The other counties' liquor boards publish no list we may read, so anywhere else it's unknown, never no."),
     ("Does it show ratings and reviews?", "Not from us. In the web search, each place links to Apple Maps, which has Apple's current ratings, hours, photos and directions. None of our lists is sorted by anyone's rating."),
     ("Does it need my location?", "No. Location only matters for putting the nearest places first, and the search works fine without it. If you share it, Near me reads your location inside your browser and nowhere else; it never reaches us."),
@@ -1389,7 +1411,7 @@ body = f"""  <main id="main">
 
   <section id="what">
     <h2>Built around how Maryland eats</h2>
-    <p class="sub">Star ratings won't tell you which crab house Baltimore argues over or which snowball stand is open on a July night. {BRAND} is organized the way people here eat: crab cakes, pit beef, oyster bars, pupusas, Ethiopian, Koreatown and snowballs, each place checked in {CHECKED} against a 2025–26 source. Montgomery County places show the county's own latest inspection result, and Apple Maps' live card supplies ratings, hours and photos.</p>
+    <p class="sub">Star ratings won't tell you which crab house Baltimore argues over or which snowball stand is open on a July night. {BRAND} is organized the way people here eat: crab cakes, pit beef, oyster bars, pupusas, Ethiopian, Koreatown and snowballs, each place checked in {CHECKED} against a 2025–26 source. Most Montgomery County places show the county's own latest inspection result, and Apple Maps' live card supplies ratings, hours and photos.</p>
   </section>
 
   <section id="how">
@@ -1557,6 +1579,9 @@ if noindexed:
 print(f"restaurants {N_REST:,} in {N_TOWNS} towns | official {N_OFFICIAL:,} | hand-checked on a guide {N_HC} | "
       + " | ".join(f"{k} {len(v)}" for k, v in L.items()) + f" | oldest {len(OLD_L)} | honors {len(HON_L)} | serves alcohol (state license) {len(BEER_L):,}")
 print("city pages:", ", ".join(CITY_PAGES), "| no page (listed places):", CITY_SKIPPED)
+print(f"inspection results: {sum(1 for p in REST if p.ins):,} on the site, left out:", "; ".join(
+    p.name + (f" (new result {p.r['in'][2]}: look again)" if LEFT_OUT["other_business"].get(p.r["id"], p.r["in"][2]) != p.r["in"][2] else "")
+    for p in REST if p.ins_left_out) or "none", "| entries without a result to leave out:", ", ".join(sorted(HELD - {p.r["id"] for p in REST if p.ins_left_out})) or "none")
 print(f"website blocklist: {len(BLOCKLIST)} entries, {len(BLOCKED_LINKS)} links dropped:", "; ".join(f"{n} {u}" for n, u in BLOCKED_LINKS) or "none")
 for k, (r, g) in SIZES.items():
     print(f"  {k}: {r / 1024:,.0f} KB raw, {g / 1024:,.0f} KB gzip")

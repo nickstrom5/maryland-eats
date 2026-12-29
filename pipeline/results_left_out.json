@@ -1,0 +1,24 @@
+{
+ "about": "Inspection results this website leaves out; the listing stays. other_business: the agency's record behind the result carries another business's name, or another outlet's, at that address. Each entry is our place id and the date of the result that was compared with its record on December 29, 2026. changed_since: the agency has changed the result since this data was copied; these count only while the data still ends on the date under through.",
+ "other_business": {
+  "0f6caef15456": "2026-03-30",
+  "146e5f639f33": "2026-09-03",
+  "174b61da9f1b": "2026-09-10",
+  "25ddf1b80aa9": "2026-10-22",
+  "3aee43d888ab": "2026-07-30",
+  "5a0904310aa7": "2026-03-04",
+  "c01a4825bd93": "2026-03-19",
+  "dba224d81a7b": "2026-08-16",
+  "df165df9d0bd": "2026-01-12"
+ },
+ "changed_since": {
+  "through": {
+   "Montgomery County": "2026-10-30"
+  },
+  "places": [
+   "18c28fc9318d",
+   "5213da265efb",
+   "a43270e0a1c1"
+  ]
+ }
+}

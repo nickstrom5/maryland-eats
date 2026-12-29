@@ -2,7 +2,7 @@
 <html lang="en" data-base="/maryland-eats">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-URZJM/CRhzofcoGjeey4kAP4TejtIVq3EUmcBvenWI8='; style-src 'sha256-yDaApHuHQ7158chPF/7XAtVdZ1QscYHsibiqRQK2uZk='; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-bGPXwth/LXZtNWNT1UXrSwcNfzOXQpLFCJIZ3gq7XC8='; style-src 'sha256-yDaApHuHQ7158chPF/7XAtVdZ1QscYHsibiqRQK2uZk='; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Maryland Restaurant Search: Map, Crab Cakes &amp; More</title>
 <meta name="description" content="Look up 12,501 Maryland restaurants by name, town, county, street or dish, and map 51 hand-checked places from crab cakes to snowballs, with addresses.">
@@ -306,7 +306,7 @@
   </section>
   <p id="ex-loading" hidden>Loading the restaurant list…</p>
   <noscript><p>The search needs JavaScript. The guides work without it: <a href="/maryland-eats/baltimore-crab-cakes.html">crab cakes &amp; crab houses</a>, <a href="/maryland-eats/maryland-oyster-bars.html">oyster bars</a>, <a href="/maryland-eats/maryland-pupuserias.html">pupuserías</a>, <a href="/maryland-eats/silver-spring-ethiopian-restaurants.html">ethiopian</a>, <a href="/maryland-eats/ellicott-city-koreatown-route-40.html">route 40 Koreatown</a>, <a href="/maryland-eats/baltimore-snowballs.html">snowballs &amp; sweets</a>, <a href="/maryland-eats/maryland-restaurant-inspections.html">checking an inspection</a>.</p></noscript>
-  <div id="ex-app" hidden data-ver="967b50194b77">
+  <div id="ex-app" hidden data-ver="15bb8fcada42">
     <div class="ex-controls">
       <div class="ex-guides" role="group" aria-label="Guides"><button type="button" data-g="crabs" aria-pressed="false">Crab cakes &amp; crab houses</button><button type="button" data-g="pitbeef" aria-pressed="false">Baltimore pit beef</button><button type="button" data-g="oysters" aria-pressed="false">Oyster bars</button><button type="button" data-g="pupusas" aria-pressed="false">Pupuserías</button><button type="button" data-g="ethiopian" aria-pressed="false">Ethiopian</button><button type="button" data-g="korean" aria-pressed="false">Route 40 Koreatown</button><button type="button" data-g="sweets" aria-pressed="false">Snowballs &amp; sweets</button><button type="button" data-g="honors" aria-pressed="false">James Beard</button><button type="button" data-g="oldest" aria-pressed="false">Oldest</button><button type="button" data-g="all" aria-pressed="false">All restaurants</button><button type="button" data-g="saved" aria-pressed="false">Saved</button></div>
       <div class="ex-row1">
@@ -636,10 +636,16 @@
   }
 
   // Montgomery County places: the county's own latest result, in its words and dated (never a grade); every place: where to ask
-  const inspectionSection = (d) => section("Health inspections", Array.isArray(d.ins) && d.ins.length >= 2
-    ? kv("Latest inspection", `${d.ins[0]} · ${fmtDate(d.ins[1])}`)
-      + `<p class="ex-fine">Montgomery County's own result for its latest inspection (Pass, Fail, Closed), from the county's open data: the county's word, not a grade, and an older result may not reflect the place today.</p><p><a href="${MONT_URL}" rel="noopener" target="_blank">Montgomery County's inspection data</a></p>`
-    : `<p class="ex-fine">Each of Maryland's 24 local health departments inspects its own restaurants. Montgomery County is the only one that publishes its results as open data, so this site shows results there and nowhere else, and computes no grade.</p><p><a href="${DPH_URL}" rel="noopener" target="_blank">Find this county's health department</a></p>`);
+  const inspectionSection = (d, p) => {
+    const ins = Array.isArray(d.ins) && d.ins.length >= 2 ? d.ins : null, mont = p.county === "Montgomery County";
+    const links = (ins || mont ? `<p><a href="${MONT_URL}" rel="noopener" target="_blank">Montgomery County's inspection data</a></p>` : "")
+      + `<p><a href="${DPH_URL}" rel="noopener" target="_blank">Find this county's health department</a></p>`;
+    if (ins) return section("Health inspections", kv("Latest inspection", `${ins[0]} · ${fmtDate(ins[1])}`) + kv("Also recorded that day", ins[2])
+      + `<p class="ex-fine">Montgomery County's own result (Pass, Fail, Closed) for the latest inspection in our copy of its open data${META.through ? `, which runs through ${esc(fmtDate(META.through))}` : ""}: the county's word, not a grade, and an older result may not reflect the place today.${/^Closed/.test(ins[0]) ? " The county notes that a closed place may have reopened before a new result is posted, and its data usually doesn't say why a place was closed." : ""}</p>` + links);
+    return section("Health inspections", `<p class="ex-fine">${mont
+      ? "Montgomery County publishes its inspection results as open data, but this place isn't matched to one, so no result is shown. This site computes no grade."
+      : "Each of Maryland's 24 local health departments inspects its own restaurants. Montgomery County is the only one that publishes its results as open data, so this site shows results there and nowhere else, and computes no grade."}</p>` + links);
+  };
 
   function openPlace(p, push = true) {
     const panel = $("#ex-panel");
@@ -698,7 +704,7 @@
         + kv("Serves alcohol", p.lq ? "Licensed to serve on the premises" : "—")
         + `<p class="ex-fine">Maryland has no statewide list of its restaurants or of its alcohol licenses: each county keeps its own. Montgomery County publishes its inspected food facilities (updated ${esc(fmtDate(META.permits))}) and alcohol licenses, Anne Arundel County its inspected facilities, and Baltimore City its liquor licenses; an on-premises license means the place may serve alcohol. Anywhere else a place with no record matched is unknown here, never "no".</p>`);
     }
-    html += loaded ? inspectionSection(d) : "";
+    html += loaded ? inspectionSection(d, p) : "";
     html += section("How we know it's here", kv("Listed as", TIER[p.t])
       + (p.ch >= 2 ? kv("Locations in Maryland", p.ch.toLocaleString()) : "") + `<p class="ex-fine">${esc(howWeKnow(p))}</p>`);
     // the app is Eats Ranked, which carries this guide; data-applive is set by scripts/make-site.py (APP_LIVE) once it's on the App Store
@@ -919,7 +925,7 @@
     if (PAGE_VER && typeof d.ver !== "string") throw new Error("core.json from before versioning");
     DV = typeof d.ver === "string" ? d.ver : "";
     GENERATED = d.generated; CAL = d.calibration || {}; SOURCES = d.srcs || []; DETAIL_FILES = d.dfiles || [];
-    META = { permits: d.permits_updated };
+    META = { permits: d.permits_updated, through: d.ins_through };
     const n = d.n, towns = new Map(), C = { ...d.cols };
     for (const [k, pairs] of Object.entries(d.sparse || {})) {   // mostly-empty columns arrive as [[index, value], ...]
       const col = new Array(n).fill(null);
